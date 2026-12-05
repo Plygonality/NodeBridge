@@ -37,6 +37,8 @@ class CompileOptions:
     deterministic_random: bool = True
     debug: bool = False
     include_materials: bool = True
+    # Houdini 21+ writes MaterialX OpenPBR Surface. 20.x keeps Standard Surface.
+    houdini_version: tuple[int, int] = (20, 5)
 
 
 @dataclass

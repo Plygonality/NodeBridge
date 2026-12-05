@@ -16,6 +16,7 @@ from ...backend.shader_lower import main_shader_input
 from ...common.names import NameAllocator, houdini_node_name, python_identifier
 from ...ir.semantic import Const, InputValue, Link, Param, SemanticGraph, SemanticOp
 from ...ir.types import DataType
+from ...registry.openpbr import HOUDINI_OPENPBR_SINCE, HOUDINI_OPENPBR_VOP, OPENPBR_BSDF_PORTS, PRINCIPLED_TO_OPENPBR
 from ...translation.confidence import Classification, Confidence as C
 from ...translation.registry import translator
 
@@ -191,6 +192,84 @@ PRINCIPLED = {
 }
 
 
+def _houdini_version(mb: MtlxBuilder) -> tuple[int, int]:
+    version = getattr(mb.options, "houdini_version", (20, 5))
+    return (int(version[0]), int(version[1]))
+
+
+def _use_open_pbr(mb: MtlxBuilder) -> bool:
+    return _houdini_version(mb) >= HOUDINI_OPENPBR_SINCE
+
+
+def _feed_scaled(mb: MtlxBuilder, op: SemanticOp, var: str, port: str, value: InputValue | None, data_type: DataType, scale: float | None) -> None:
+    if value is None:
+        return
+    if scale is None:
+        mb.feed(var, port, value, data_type)
+        return
+    if isinstance(value, Const):
+        mb.feed(var, port, Const(float(value.value or 0.0) * scale, value.type), data_type)
+        return
+    scaled = mb.node(op, "mtlxmultiply", f"_{port}", signature=data_type)
+    mb.feed(scaled, "in1", value, data_type)
+    mb.feed(scaled, "in2", Const(scale, DataType.FLOAT), data_type)
+    mb.w.line(f'nb_connect({var}, "{port}", {scaled}, 0)')
+
+
+def _bsdf_open_pbr(mb: MtlxBuilder, op: SemanticOp) -> dict:
+    """MaterialX OpenPBR Surface. Used for Houdini 21 and newer."""
+    var = mb.node(op, HOUDINI_OPENPBR_VOP, name=mb.result.document.source.get("material") or mb.graph.name)
+    model = op.params.get("model", "principled")
+    types = {"float": F, "color": COL, "vector": V, "bool": F}
+    if model == "open_pbr":
+        for _label, port, data_name in OPENPBR_BSDF_PORTS:
+            if port in op.inputs:
+                mb.feed(var, port, op.inputs[port], types[data_name])
+        return {"shader": (var, 0, DataType.SHADER)}
+    if model == "emission":
+        mb.set(var, "base_weight", 0.0)
+        mb.feed(var, "emission_color", op.inputs.get("emission_color"), COL, default=[1, 1, 1])
+        mb.feed(var, "emission_luminance", op.inputs.get("emission_strength"), F, default=1.0)
+        return {"shader": (var, 0, DataType.SHADER)}
+    mb.set(var, "base_weight", 1.0)
+    for key, port, data_name, scale in PRINCIPLED_TO_OPENPBR:
+        if key in op.inputs:
+            _feed_scaled(mb, op, var, port, op.inputs[key], types[data_name], scale)
+    base = op.inputs.get("base_color")
+    if base is not None:
+        mb.feed(var, "transmission_color", base, COL)
+        mb.feed(var, "subsurface_color", base, COL)
+    thickness = op.inputs.get("thin_film_thickness")
+    if isinstance(thickness, Const) and thickness.value is not None:
+        raw = float(thickness.value)
+        mb.set(var, "thin_film_thickness", clean_number(raw * 0.001))
+        mb.set(var, "thin_film_weight", 1.0 if raw > 0.0 else 0.0)
+    elif thickness is not None:
+        _feed_scaled(mb, op, var, "thin_film_thickness", thickness, F, 0.001)
+        mb.note(var, "Thin Film Weight is 1 only when a constant thickness is greater than 0. A linked thickness is scaled by 0.001 and the weight is left at the OpenPBR default.")
+    if model == "diffuse":
+        mb.set(var, "specular_weight", 0.0)
+    return {"shader": (var, 0, DataType.SHADER)}
+
+
+_OPENPBR_ON_STANDARD = {
+    "base_color": ("base_color", COL),
+    "base_metalness": ("metalness", F),
+    "specular_roughness": ("specular_roughness", F),
+    "specular_ior": ("specular_IOR", F),
+    "specular_weight": ("specular", F),
+    "geometry_normal": ("normal", V),
+    "emission_color": ("emission_color", COL),
+    "emission_luminance": ("emission", F),
+    "transmission_weight": ("transmission", F),
+    "coat_weight": ("coat", F),
+    "coat_roughness": ("coat_roughness", F),
+    "fuzz_weight": ("sheen", F),
+    "subsurface_weight": ("subsurface", F),
+    "geometry_opacity": ("opacity", COL),
+}
+
+
 @_mtlx(
     "SHADER_BSDF",
     C.EQUIVALENT,
@@ -199,8 +278,16 @@ PRINCIPLED = {
     ("Specular IOR Level is mapped to specular weight (x2).", "Alpha is mapped to opacity."),
 )
 def _bsdf(mb: MtlxBuilder, op: SemanticOp) -> dict:
-    var = mb.node(op, "mtlxstandard_surface", name=mb.result.document.source.get("material") or mb.graph.name)
     model = op.params.get("model", "principled")
+    if _use_open_pbr(mb):
+        return _bsdf_open_pbr(mb, op)
+    var = mb.node(op, "mtlxstandard_surface", name=mb.result.document.source.get("material") or mb.graph.name)
+    if model == "open_pbr":
+        mb.note(var, "OpenPBR Surface is written for Houdini 21 and newer. This script targets an earlier Houdini, so the inputs that correspond to Standard Surface were used.")
+        for key, (name, data_type) in _OPENPBR_ON_STANDARD.items():
+            if key in op.inputs:
+                mb.feed(var, name, op.inputs[key], data_type)
+        return {"shader": (var, 0, DataType.SHADER)}
     if model == "emission":
         mb.set(var, "base", 0.0)
         mb.feed(var, "emission_color", op.inputs.get("emission_color"), COL, default=[1, 1, 1])

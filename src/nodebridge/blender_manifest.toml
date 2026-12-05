@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "nodebridge"
-version = "0.4.0"
+version = "0.5.0"
 name = "NodeBridge"
 tagline = "Native Houdini and Unreal code, plus optional OpenUSD bundles"
 maintainer = "NodeBridge Contributors"
