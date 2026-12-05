@@ -21,6 +21,7 @@ from ...compiler.diagnostics import DiagnosticBag
 from ...compiler.limits import MAX_GROUP_DEPTH
 from ...compiler.normalize import normalize_tree
 from ...ir.graph import GraphDocument, GraphEdge, GraphNode, InterfaceSocket, NodeTree, TreeKind
+from ...registry.source_nodes import describe_untranslated
 from ...ir.operations import Category, get_operation
 from ...ir.semantic import Const, ExposedParameter, GraphOutput, InputValue, Link, Param, SemanticGraph, SemanticOp, SourceRef, iter_links
 from ...ir.types import GEOMETRY_TYPES, DataType, TypeRef
@@ -443,7 +444,7 @@ class BlenderLifter:
             return
         fn = lifter_for(ctx.kind, node.type)
         if fn is None:
-            ctx.unsupported(node)
+            ctx.unsupported(node, describe_untranslated(node.type) or "")
             return
         try:
             fn(ctx, node)

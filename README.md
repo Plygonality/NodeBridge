@@ -43,7 +43,7 @@ NodeBridge does **not** promise vertex-identical or pixel-identical results betw
 
 ## Install the Blender add-on
 
-Requirements: **Blender 4.2 LTS or newer** (tested on 4.2 LTS, 4.5 LTS, and 5.2 LTS). No other dependencies.
+Requirements: **Blender 4.2 LTS or newer** (tested on 4.2 LTS, 4.5 LTS, and 5.2 LTS). The source-node registry covers Blender 5.3, plus experimental entries for Blender 5.4 alpha and the Unreal Engine 5.9 preview. Houdini 20.x materials stay on MaterialX Standard Surface. Houdini 21 and newer write OpenPBR Surface. No other dependencies.
 
 1. Build the add-on zip from a checkout. Blender is not required for the build:
 
@@ -51,17 +51,17 @@ Requirements: **Blender 4.2 LTS or newer** (tested on 4.2 LTS, 4.5 LTS, and 5.2 
    python tools/build_addon.py
    ```
 
-   This writes `dist/nodebridge-0.4.0.zip`.
+   This writes `dist/nodebridge-0.5.0.zip`.
 
-   The same zip is checked in at [`release/nodebridge-0.4.0.zip`](release/nodebridge-0.4.0.zip). CI rebuilds it with `python tools/build_addon.py`, fails if `release/nodebridge-0.4.0.zip` differs from `src/nodebridge`, and uploads that build as the `nodebridge-addon` artifact.
+   The same zip is checked in at [`release/nodebridge-0.5.0.zip`](release/nodebridge-0.5.0.zip). CI rebuilds it with `python tools/build_addon.py`, fails if `release/nodebridge-0.5.0.zip` differs from `src/nodebridge`, and uploads that build as the `nodebridge-addon` artifact.
 
 2. In Blender, open **Edit > Preferences > Get Extensions**.
 3. Click the **⌄** menu in the top-right corner and choose **Install from Disk…**
-4. Select `nodebridge-0.4.0.zip`. NodeBridge is installed and enabled.
+4. Select `nodebridge-0.5.0.zip`. NodeBridge is installed and enabled.
 
-You can also drag the zip into the Blender window. Blender itself validates the package (`blender --command extension validate dist/nodebridge-0.4.0.zip`).
+You can also drag the zip into the Blender window. Blender itself validates the package (`blender --command extension validate dist/nodebridge-0.5.0.zip`).
 
-The previous add-on zip remains at `release/nodebridge-0.3.0.zip`. This repository does not publish a GitHub Release by itself.
+The previous add-on zip remains at `release/nodebridge-0.4.0.zip`. This repository does not publish a GitHub Release by itself.
 
 Library install from a checkout, with the optional OpenUSD extra when you want stage inspection:
 
@@ -201,13 +201,20 @@ The real current lists are generated from code: [docs/support_matrix.md](docs/su
 * **Shader:** Material Output, Principled BSDF, Diffuse BSDF, Emission, Mix/Add Shader, Image Texture, Texture Coordinate, UV Map, Geometry, Mapping, Bump, Normal Map, Noise, Voronoi, Gradient/Checker/Wave, Color Ramp, Math, Vector Math, Mix, Map Range, Clamp, Invert, Hue/Saturation, Gamma, Bright/Contrast, RGB to BW, Separate/Combine Color, Value and RGB (labeled ones become parameters).
 * **Compositor:** Render Layers, Image, Composite, Viewer, Glare (Houdini: approximate glow), Color Balance, Ellipse Mask, Blur, Mix, Bright/Contrast, Hue/Saturation, Gamma, Exposure, Lens Distortion, Invert, RGB, Value, Math. The ellipse-mask vignette is recognized and, on Houdini, built as a circle, a blur, and a multiply.
 
-Any other node becomes an `UNSUPPORTED_OPERATION`: it is reported, and a placeholder keeps the target network connected.
+Any other node becomes an `UNSUPPORTED_OPERATION`: it is reported, and a placeholder keeps the target network connected. Nodes added in Blender 5.3, and the experimental Blender 5.4 and Unreal Engine 5.9 preview entries, are recorded in the source-node registry with the sockets taken from those releases. A registered node that has no lifter is reported by name and version instead of being treated as unknown.
+
+**Versions the registry covers**
+
+* **Blender 5.3** (released 10 November 2026): new Geometry Nodes, shader nodes that moved into the shader editor, EEVEE material lighting nodes, Principled dispersion inputs, Glass BSDF anisotropy, Curve to Mesh miter inputs, Realize Instances Preserve Normals, and the Import PLY output rename.
+* **Blender 5.4 alpha** (developed on `main`, not a release): Get Bone Names, Delaunay Triangulation, Grease Pencil Material Info, OpenPBR BSDF, and the Deactivate Voxels Set Background Value input. These entries are experimental and expected in 5.4.
+* **OpenPBR Surface:** Principled BSDF and OpenPBR BSDF map onto MaterialX `open_pbr_surface` (MaterialX 1.39) and the Houdini VOP `mtlxopen_pbr_surface` (Houdini 21). OpenUSD reads that MaterialX node. Houdini 20.x still gets Standard Surface.
+* **Unreal Engine 5.9 preview:** the PCG Concave Hull node is registered by the display name in the preview notes. The settings class and sockets were not published there.
 
 ---
 
 ## What has been verified, and what has not
 
-* **Blender side (verified):** the parser, the add-on UI, the operators and the extension package were run in real **Blender 4.2.23 LTS and 4.5.14 LTS**, both in background and in the GUI. The clipboard copy was checked against the system clipboard. Node socket identifiers and properties were probed in both versions. The same background checks, and the GUI operators used for the screenshots above, were run again in **Blender 5.2.2 LTS**. Compositor sockets that 5.2 moved onto menus (Glare type and quality, the composite group output) were probed there.
+* **Blender side (verified):** the parser, the add-on UI, the operators and the extension package were run in real **Blender 4.2.23 LTS and 4.5.14 LTS**, both in background and in the GUI. The clipboard copy was checked against the system clipboard. Node socket identifiers and properties were probed in both versions. The same background checks, and the GUI operators used for the screenshots above, were run again in **Blender 5.2.2 LTS**. Compositor sockets that 5.2 moved onto menus (Glare type and quality, the composite group output) were probed there. The 5.3 and 5.4 registry entries were taken from the release notes and from `node_declare` on `blender-v5.3-release` and `main`. They were not executed in a Blender 5.3 or 5.4 build.
 * **Generated code (structurally verified):** every generated Houdini and Unreal script is parsed, then executed against recording stand-ins for `hou` and `unreal` (in `tests/fakes/`). Those stand-ins check call shapes, wiring and pin labels.
 * **Not yet verified in a live Houdini or Unreal session.** No Houdini or Unreal licence was available while building 0.3 or 0.4. API usage follows the documented `hou` and Unreal Python APIs, and version-sensitive calls are guarded. Some SOP / COP2 parameter names and Unreal PCG property names may differ in your version: the script reports them as warnings instead of failing. That gap is recorded in [examples/live_sessions.md](examples/live_sessions.md). Running the four examples in real Houdini 20.x and Unreal 5.4+ is the top item on the [roadmap](docs/roadmap.md). The 0.4 USD bundle does not substitute for that run.
 * **OpenUSD (0.4):** bundle manifests, path checks, and CLI packaging are tested in Python. Stage inspection, layered references, custom data, and comparison are tested with `usd-core` 26.11 (`pxr`) on CPython 3.12. `usdchecker` is not part of that wheel and was not run. A live Blender `wm.usd_export` run is implemented and covered by `tests/blender/run_in_blender.py`; it runs when `NODEBRIDGE_BLENDER` is set and was not run in an environment without Blender.
@@ -232,7 +239,7 @@ The compiler is pure Python (3.11+) with no dependencies. It does not import `bp
 
 ```bash
 python -m pip install -e ".[dev]"
-python -m pytest                                    # 137 passed, 1 skipped without NODEBRIDGE_BLENDER when usd-core is installed
+python -m pytest                                    # 145 passed, 1 skipped without NODEBRIDGE_BLENDER when usd-core is installed
 NODEBRIDGE_BLENDER=/path/to/blender python -m pytest tests/test_blender_integration.py
 
 nodebridge analyze  examples/scatter/scatter.graph.json --target houdini
