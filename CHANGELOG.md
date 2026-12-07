@@ -5,6 +5,25 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.5.0 - 2026-12-05
+
+Source-node registry for Blender 5.3, experimental Blender 5.4 and Unreal Engine 5.9 preview nodes, and an OpenPBR Surface mapping for materials.
+
+### Added
+
+- Blender 5.3 Geometry Nodes and shader nodes, with sockets read from `node_declare` on `blender-v5.3-release`. This includes the volume grid nodes, Construct Curves, Grease Pencil inputs, NURBS Order and Weight, Combine List, Get Vector Component, Geometry Materials, Set Point Cloud Type, Import SPZ, the shader-editor nodes named in the 5.3 rendering notes (including the string nodes), and the EEVEE Light Accumulation, Light Info, Light Evaluation, and Shadow Raycast nodes.
+- Changes inside existing nodes: Curve to Mesh Miter Scale and Miter Scale Limit, Realize Instances Preserve Normals, Sample Grid Tricubic, Import PLY output renamed to Geometry with identifier Mesh, Bone Info envelope outputs, Principled BSDF Transmission Dispersion Scale and Transmission Dispersion Abbe Number, and Glass BSDF Anisotropy, Rotation, and Tangent.
+- Experimental entries expected in Blender 5.4, which is still alpha on `main`: Get Bone Names (`45528f6905`), Delaunay Triangulation, Grease Pencil Material Info, OpenPBR BSDF, and the Deactivate Voxels Set Background Value input.
+- OpenPBR Surface mapping. Houdini 21 and newer write `mtlxopen_pbr_surface`. Houdini 20.x keeps `mtlxstandard_surface`. The Principled BSDF port map follows Blender 5.3's MaterialX export. MaterialX `open_pbr_surface` (1.39, specification 1.1.2) is the node OpenUSD reads. Unreal maps the overlapping OpenPBR inputs onto Default Lit.
+- Unreal Engine 5.9 preview: PCG Concave Hull, recorded by display name only.
+
+### Not in this release
+
+- Bone Info Parent Name. It is on `main` and is not in `blender-v5.3-release` or the 5.4 geometry notes, so it is not registered.
+- A PCG settings class, pins, or properties for Concave Hull. The 5.9 preview notes do not publish them. The page titled Unreal Engine 5.9 Release Notes currently serves the 5.8 notes.
+- Names for the 5.9 preview Blueprint functions that read or write custom HLSL node source, or that add and validate PCG graph edges. No renamed PCG node is named in those notes.
+- Live runs in Blender 5.3, Blender 5.4, Houdini 21, or Unreal Engine 5.9.
+
 ## 0.4.0 - 2026-10-30
 
 Optional OpenUSD scene bundles. The compiler is unchanged: Graph IR and Semantic IR still drive Houdini and Unreal code. USD is an evaluated scene plus provenance, not a third procedural backend.

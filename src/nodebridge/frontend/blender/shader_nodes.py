@@ -71,15 +71,46 @@ _PRINCIPLED = {
     "coat_roughness": "Coat Roughness",
     "sheen": "Sheen Weight",
     "subsurface": "Subsurface Weight",
+    "diffuse_roughness": "Diffuse Roughness",
+    "subsurface_radius": "Subsurface Radius",
+    "subsurface_scale": "Subsurface Scale",
+    "subsurface_anisotropy": "Subsurface Anisotropy",
+    "specular_tint": "Specular Tint",
+    "anisotropic": "Anisotropic",
+    "anisotropic_rotation": "Anisotropic Rotation",
+    "transmission_dispersion_scale": "Transmission Dispersion Scale",
+    "transmission_dispersion_abbe_number": "Transmission Dispersion Abbe Number",
+    "coat_ior": "Coat IOR",
+    "coat_tint": "Coat Tint",
+    "sheen_roughness": "Sheen Roughness",
+    "sheen_tint": "Sheen Tint",
+    "thin_film_thickness": "Thin Film Thickness",
+    "thin_film_ior": "Thin Film IOR",
+    "thin_wall": "Thin Wall",
 }
 
 
 @lifts("ShaderNodeBsdfPrincipled", kinds=SH)
 def _principled(ctx: LiftContext, node: GraphNode) -> None:
-    inputs = {key: ctx.input(node, name) for key, name in _PRINCIPLED.items()}
-    if ctx.has_link(node, "Normal"):
-        inputs["normal"] = ctx.input(node, "Normal")
+    inputs = {key: ctx.input(node, name) for key, name in _PRINCIPLED.items() if node.find_input(name) is not None}
+    for key, name in (("normal", "Normal"), ("coat_normal", "Coat Normal"), ("tangent", "Tangent")):
+        if ctx.has_link(node, name):
+            inputs[key] = ctx.input(node, name)
     ctx.emit("SHADER_BSDF", node, inputs, {"model": "principled", "distribution": ctx.prop(node, "distribution", "MULTI_GGX")}, {"shader": "BSDF"})
+
+
+@lifts("ShaderNodeBsdfOpenPBR", kinds=SH)
+def _open_pbr(ctx: LiftContext, node: GraphNode) -> None:
+    from ...registry.openpbr import OPENPBR_BSDF_PORTS
+
+    inputs = {}
+    for label, port, _data_type in OPENPBR_BSDF_PORTS:
+        if node.find_input(label) is None:
+            continue
+        if label in ("Geometry Normal", "Geometry Tangent", "Geometry Coat Normal", "Geometry Coat Tangent") and not ctx.has_link(node, label):
+            continue
+        inputs[port] = ctx.input(node, label)
+    ctx.emit("SHADER_BSDF", node, inputs, {"model": "open_pbr"}, {"shader": "BSDF"})
 
 
 @lifts("ShaderNodeBsdfDiffuse", kinds=SH)

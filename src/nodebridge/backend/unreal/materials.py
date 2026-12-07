@@ -206,17 +206,30 @@ def _bsdf(mb: MaterialBuilder, op: SemanticOp) -> dict:
     if mb.options.include_comments:
         mb.w.comment(f"{op.display_name}: SHADER_BSDF -> material attributes")
     model = op.params.get("model", "principled")
+    inputs = op.inputs
+    if model == "open_pbr":
+        # OpenPBR ports that match Default Lit. Coat, fuzz, transmission, and dispersion stay unmapped.
+        aliased = {
+            "base_color": op.inputs.get("base_color"),
+            "metallic": op.inputs.get("base_metalness"),
+            "roughness": op.inputs.get("specular_roughness"),
+            "specular": op.inputs.get("specular_weight"),
+            "normal": op.inputs.get("geometry_normal"),
+            "emission_color": op.inputs.get("emission_color"),
+            "emission_strength": op.inputs.get("emission_luminance"),
+        }
+        inputs = {key: value for key, value in aliased.items() if value is not None}
     properties = dict(PROPERTIES)
     if model == "diffuse":
         properties = {"base_color": PROPERTIES["base_color"], "roughness": PROPERTIES["roughness"], "normal": PROPERTIES["normal"]}
     for key, (prop, want) in properties.items():
-        if key in op.inputs:
-            var, output = mb.source(op.inputs[key], want)
+        if key in inputs:
+            var, output = mb.source(inputs[key], want)
             mb.w.line(f'nb_output({var}, {output!r}, unreal.MaterialProperty.{prop})')
-    if "emission_color" in op.inputs:
-        strength = op.inputs.get("emission_strength", Const(0.0))
+    if "emission_color" in inputs:
+        strength = inputs.get("emission_strength", Const(0.0))
         if not (isinstance(strength, Const) and float(strength.value or 0.0) == 0.0):
-            emissive = mb.binary(op, "MaterialExpressionMultiply", op.inputs["emission_color"], strength, COL, "_emission", db=1.0)
+            emissive = mb.binary(op, "MaterialExpressionMultiply", inputs["emission_color"], strength, COL, "_emission", db=1.0)
             mb.w.line(f"nb_output({emissive}, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)")
     if model == "diffuse":
         mb.w.line("nb_output(nb_expression(material, 'MaterialExpressionConstant', -400, 0), '', unreal.MaterialProperty.MP_SPECULAR)")

@@ -43,7 +43,7 @@ def _color(ctx: LiftContext, node: GraphNode) -> None:
     ctx.bind(node, "Color", Const(ctx.prop(node, "value", [1.0, 1.0, 1.0, 1.0]), DataType.COLOR))
 
 
-@lifts("FunctionNodeInputString", kinds=GN)
+@lifts("FunctionNodeInputString", kinds=(TreeKind.GEOMETRY, TreeKind.SHADER))
 def _string(ctx: LiftContext, node: GraphNode) -> None:
     ctx.bind(node, "String", Const(ctx.prop(node, "string", ""), DataType.STRING))
 
@@ -140,7 +140,7 @@ def _compare(ctx: LiftContext, node: GraphNode) -> None:
     )
 
 
-@lifts("FunctionNodeBooleanMath", kinds=GN)
+@lifts("FunctionNodeBooleanMath", kinds=(TreeKind.GEOMETRY, TreeKind.SHADER))
 def _boolean_math(ctx: LiftContext, node: GraphNode) -> None:
     sockets = [s for s in node.inputs if s.enabled]
     values = {key: _input_by_identifier(ctx, node, s.identifier) for key, s in zip("ab", sockets)}
@@ -202,7 +202,7 @@ def _random(ctx: LiftContext, node: GraphNode) -> None:
     ctx.emit("RANDOM", node, inputs, {"data_type": data_type}, {"value": "Value"}, output_types={"value": out_type})
 
 
-@lifts("GeometryNodeSwitch", kinds=GN)
+@lifts("GeometryNodeSwitch", kinds=(TreeKind.GEOMETRY, TreeKind.SHADER))
 def _switch(ctx: LiftContext, node: GraphNode) -> None:
     input_type = ctx.prop(node, "input_type", "GEOMETRY")
     if input_type == "MENU":
@@ -355,7 +355,10 @@ def _instance(ctx: LiftContext, node: GraphNode) -> None:
 
 @lifts("GeometryNodeRealizeInstances", kinds=GN)
 def _realize(ctx: LiftContext, node: GraphNode) -> None:
-    ctx.emit("REALIZE_INSTANCES", node, {"geometry": ctx.input(node, "Geometry")}, outputs={"geometry": "Geometry"})
+    inputs = {"geometry": ctx.input(node, "Geometry")}
+    if node.find_input("Preserve Normals") is not None:
+        inputs["preserve_normals"] = ctx.input(node, "Preserve Normals")
+    ctx.emit("REALIZE_INSTANCES", node, inputs, outputs={"geometry": "Geometry"})
 
 
 @lifts("GeometryNodeRotateInstances", "GeometryNodeScaleInstances", "GeometryNodeTranslateInstances", kinds=GN)
@@ -460,6 +463,10 @@ def _curve_to_mesh(ctx: LiftContext, node: GraphNode) -> None:
     inputs = {"geometry": ctx.input(node, "Curve"), "profile": ctx.input(node, "Profile Curve"), "fill_caps": ctx.input(node, "Fill Caps")}
     if node.find_input("Scale") is not None:
         inputs["scale"] = ctx.input(node, "Scale")
+    if node.find_input("Miter Scale") is not None:
+        inputs["miter_scale"] = ctx.input(node, "Miter Scale")
+    if node.find_input("Miter Scale Limit") is not None:
+        inputs["miter_scale_limit"] = ctx.input(node, "Miter Scale Limit")
     ctx.emit("CURVE_TO_MESH", node, inputs, outputs={"geometry": "Mesh"})
 
 
