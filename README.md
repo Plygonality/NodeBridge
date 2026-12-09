@@ -264,6 +264,10 @@ NodeBridge works without any AI service. An optional `TranslationFallbackProvide
 * [Repository audit for the 0.3 rebuild](docs/audit.md)
 * [Contributing](CONTRIBUTING.md)
 
+## Related work
+
+[TopoTopo](https://topotopo.dev/) cooks a JSON node graph into geometry and exports that geometry to Blender, Houdini, and Unreal. NodeBridge reads a Blender node tree and generates an editable native graph in Houdini or Unreal.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
